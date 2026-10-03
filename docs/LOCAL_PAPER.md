@@ -17,6 +17,8 @@ python3 scripts/local-paper.py stop
 
 此環境使用獨立的 `quantdinger-local-paper` 專案名稱、各自專用的 container 名稱，以及以 `quantdinger-local-paper-` 為前綴的 volume。服務只綁定本機 loopback：
 
+本機降低 API、Celery 與 Kafka 的並行及記憶體用量，以配合 Docker VM 的有限記憶體。
+
 - Frontend：`http://127.0.0.1:18888`
 - Backend：`http://127.0.0.1:15000`
 - PostgreSQL：`127.0.0.1:15432`
