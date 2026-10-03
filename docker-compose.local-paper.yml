@@ -1,0 +1,145 @@
+# Thin local PAPER overlay for the official OpenByteInc/QuantDinger GHCR stack.
+# The launcher merges this with docker-compose.ghcr.yml and pins the project.
+name: quantdinger-local-paper
+
+x-local-paper-backend-image: &local-paper-backend-image ghcr.io/openbyteinc/quantdinger-backend:5.5.1
+x-local-paper-backend-environment: &local-paper-backend-environment
+  ADMIN_USER: avy
+  ADMIN_PASSWORD: "${LOCAL_PAPER_ADMIN_PASSWORD:?required by scripts/local-paper.py up}"
+  POSTGRES_PASSWORD: "${LOCAL_PAPER_DATABASE_PASSWORD:?required by scripts/local-paper.py up}"
+  DATABASE_URL: "${LOCAL_PAPER_DATABASE_URL:?required by scripts/local-paper.py up}"
+  SECRET_KEY: "${LOCAL_PAPER_SECRET_KEY:?required by scripts/local-paper.py up}"
+  CREDENTIAL_ENCRYPTION_KEY: "${LOCAL_PAPER_CREDENTIAL_ENCRYPTION_KEY:?required by scripts/local-paper.py up}"
+  QUANTDINGER_ENV_FILE: /proc/quantdinger-local-paper/no-dotenv
+  FRONTEND_URL: http://localhost:18888
+
+services:
+  env-sync:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-env-sync
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["exit 0"]
+    volumes: !override []
+
+  postgres:
+    container_name: quantdinger-local-paper-postgres
+    environment:
+      POSTGRES_DB: quantdinger
+      POSTGRES_USER: quantdinger
+      POSTGRES_PASSWORD: "${LOCAL_PAPER_DATABASE_PASSWORD:?required by scripts/local-paper.py up}"
+    ports: !override
+      - "127.0.0.1:15432:5432"
+
+  redis:
+    container_name: quantdinger-local-paper-redis
+    ports: !override
+      - "127.0.0.1:16379:6379"
+
+  redis-jobs:
+    container_name: quantdinger-local-paper-redis-jobs
+
+  kafka:
+    container_name: quantdinger-local-paper-kafka
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:12992
+    ports: !override
+      - "127.0.0.1:12992:29092"
+
+  kafka-init:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-kafka-init
+    environment: *local-paper-backend-environment
+    volumes: !override []
+
+  migration:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-migration
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+      - backend_data:/app/data
+
+  backend:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-backend
+    environment: *local-paper-backend-environment
+    ports: !override
+      - "127.0.0.1:15000:5000"
+    volumes: !override
+      - backend_logs:/app/logs
+      - backend_data:/app/data
+
+  trading-worker:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-trading-worker
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+      - backend_data:/app/data
+
+  kafka-audit-worker:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-kafka-audit-worker
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+
+  strategy-dispatcher-worker:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-strategy-dispatcher-worker
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+
+  strategy-evaluator-worker:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-strategy-evaluator-worker
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+
+  scheduler-worker:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-scheduler-worker
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+      - backend_data:/app/data
+
+  celery-worker:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-celery-worker
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+      - backend_data:/app/data
+
+  celery-beat:
+    image: *local-paper-backend-image
+    container_name: quantdinger-local-paper-celery-beat
+    environment: *local-paper-backend-environment
+    volumes: !override
+      - backend_logs:/app/logs
+      - backend_data:/app/data
+
+  frontend:
+    image: ghcr.io/openbyteinc/quantdinger-frontend:5.0.20
+    container_name: quantdinger-local-paper-frontend
+    ports: !override
+      - "127.0.0.1:18888:80"
+
+  mobile:
+    container_name: quantdinger-local-paper-mobile
+    profiles: ["local-paper-disabled"]
+
+volumes: !override
+  postgres_data:
+    name: quantdinger-local-paper-postgres-data
+  backend_logs:
+    name: quantdinger-local-paper-backend-logs
+  backend_data:
+    name: quantdinger-local-paper-backend-data
+  celery_redis_data:
+    name: quantdinger-local-paper-celery-redis-data
+  kafka_data:
+    name: quantdinger-local-paper-kafka-data
