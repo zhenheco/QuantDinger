@@ -12,6 +12,8 @@ x-local-paper-backend-environment: &local-paper-backend-environment
   CREDENTIAL_ENCRYPTION_KEY: "${LOCAL_PAPER_CREDENTIAL_ENCRYPTION_KEY:?required by scripts/local-paper.py up}"
   QUANTDINGER_ENV_FILE: /proc/quantdinger-local-paper/no-dotenv
   FRONTEND_URL: http://localhost:18888
+  GUNICORN_WORKERS: "1"
+  GUNICORN_THREADS: "4"
 
 services:
   env-sync:
@@ -63,10 +65,7 @@ services:
   backend:
     image: *local-paper-backend-image
     container_name: quantdinger-local-paper-backend
-    environment:
-      <<: *local-paper-backend-environment
-      GUNICORN_WORKERS: "1"
-      GUNICORN_THREADS: "4"
+    environment: *local-paper-backend-environment
     ports: !override
       - "127.0.0.1:15000:5000"
     volumes: !override
