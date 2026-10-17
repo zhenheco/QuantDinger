@@ -1,0 +1,882 @@
+{
+  "source": "Scrubbed runtime observation dated 2026-10-17; image digests, volume/network identities, and task-specific empty optional values are independently reviewed contract fields.",
+  "project_name": "quantdinger-local-paper",
+  "network": {
+    "logical_name": "quantdinger-network",
+    "name": "quantdinger-local-paper_quantdinger-network",
+    "external": true
+  },
+  "external_volumes": [
+    "816cd71ce9089086f6142ed161c51ac9f67ff37e28da7d6c289c9a6cd10b1d51",
+    "e4594c2a1d7461241d14761bc2c34518bffddc9c85bb5f1f806a3f72f15a54a6",
+    "f5a689de3366b29737a27b95d3f5e375d8118ac108b4cf404f66f8e26b9790a5",
+    "quantdinger-local-paper-backend-data",
+    "quantdinger-local-paper-backend-logs",
+    "quantdinger-local-paper-celery-redis-data",
+    "quantdinger-local-paper-kafka-data",
+    "quantdinger-local-paper-postgres-data"
+  ],
+  "services": {
+    "strategy-evaluator-worker": {
+      "container_name": "quantdinger-local-paper-strategy-evaluator-worker",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "python",
+        "-m",
+        "app.commands.strategy_evaluator_worker"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-m",
+          "app.commands.worker_health",
+          "strategy-evaluator"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "start_period": "30s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "DB_APPLICATION_NAME": "quantdinger-strategy-evaluator",
+        "ADMIN_USER": "avy",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "FRONTEND_URL": "http://localhost:18888",
+        "DB_POOL_MAX": "4",
+        "GUNICORN_WORKERS": "1",
+        "GUNICORN_THREADS": "4",
+        "KAFKA_STRATEGY_EVALUATOR_GROUP_ID": "quantdinger-strategy-evaluator-active-v1",
+        "QD_PROCESS_ROLE": "strategy-evaluator",
+        "SKIP_AUTO_MIGRATE": "true",
+        "KAFKA_CLIENT_ID": "quantdinger-strategy-evaluator",
+        "DB_POOL_MIN": "1",
+        "DB_TYPE": "postgresql",
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka:9092",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": []
+    },
+    "kafka-audit-worker": {
+      "container_name": "quantdinger-local-paper-kafka-audit-worker",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "python",
+        "-m",
+        "app.commands.kafka_audit_worker"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-m",
+          "app.commands.worker_health",
+          "kafka-audit"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "start_period": "30s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "FRONTEND_URL": "http://localhost:18888",
+        "DB_POOL_MAX": "3",
+        "DB_TYPE": "postgresql",
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka:9092",
+        "ADMIN_USER": "avy",
+        "DB_POOL_MIN": "1",
+        "QD_PROCESS_ROLE": "kafka-audit",
+        "GUNICORN_WORKERS": "1",
+        "DB_APPLICATION_NAME": "quantdinger-kafka-audit",
+        "GUNICORN_THREADS": "4",
+        "KAFKA_AUDIT_GROUP_ID": "quantdinger-runtime-audit-v1",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "SKIP_AUTO_MIGRATE": "true",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": []
+    },
+    "strategy-dispatcher-worker": {
+      "container_name": "quantdinger-local-paper-strategy-dispatcher-worker",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "python",
+        "-m",
+        "app.commands.strategy_dispatcher_worker"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-m",
+          "app.commands.worker_health",
+          "strategy-dispatcher"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "start_period": "30s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "ADMIN_USER": "avy",
+        "GUNICORN_THREADS": "4",
+        "DB_POOL_MIN": "1",
+        "FRONTEND_URL": "http://localhost:18888",
+        "DB_POOL_MAX": "4",
+        "QD_PROCESS_ROLE": "strategy-dispatcher",
+        "KAFKA_STRATEGY_DISPATCH_GROUP_ID": "quantdinger-strategy-dispatch-v1",
+        "DB_TYPE": "postgresql",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "KAFKA_CLIENT_ID": "quantdinger-strategy-dispatcher",
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka:9092",
+        "GUNICORN_WORKERS": "1",
+        "SKIP_AUTO_MIGRATE": "true",
+        "DB_APPLICATION_NAME": "quantdinger-strategy-dispatcher",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": []
+    },
+    "celery-worker": {
+      "container_name": "quantdinger-local-paper-celery-worker",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "celery",
+        "-A",
+        "app.celery_app:celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "-Q",
+        "jobs,ai,maintenance",
+        "--concurrency=1"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        },
+        {
+          "source": "quantdinger-local-paper-backend-data",
+          "target": "/app/data"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-m",
+          "app.commands.worker_health",
+          "celery"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "start_period": "45s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "DB_POOL_MAX": "12",
+        "REDIS_HOST": "redis",
+        "QD_PROCESS_ROLE": "celery",
+        "ADMIN_USER": "avy",
+        "DB_POOL_MIN": "2",
+        "GUNICORN_THREADS": "4",
+        "GUNICORN_WORKERS": "1",
+        "CELERY_BROKER_DB": "0",
+        "CELERY_REDIS_HOST": "redis-jobs",
+        "REDIS_PORT": "6379",
+        "CELERY_REDIS_PORT": "6379",
+        "CELERY_TASKS_ENABLED": "true",
+        "FRONTEND_URL": "http://localhost:18888",
+        "DB_APPLICATION_NAME": "quantdinger-celery-worker",
+        "CELERY_RESULT_DB": "1",
+        "SKIP_AUTO_MIGRATE": "true",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": [
+        "CELERY_BROKER_URL",
+        "CELERY_REDIS_PASSWORD",
+        "CELERY_RESULT_BACKEND"
+      ]
+    },
+    "celery-beat": {
+      "container_name": "quantdinger-local-paper-celery-beat",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "celery",
+        "-A",
+        "app.celery_app:celery_app",
+        "beat",
+        "--loglevel=INFO",
+        "--schedule=/app/data/celerybeat-schedule"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-data",
+          "target": "/app/data"
+        },
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "kill -0 1"
+        ],
+        "interval": "30s",
+        "timeout": "5s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "DB_POOL_MIN": "2",
+        "DB_APPLICATION_NAME": "quantdinger-celery-beat",
+        "CELERY_REDIS_PORT": "6379",
+        "CELERY_REDIS_HOST": "redis-jobs",
+        "QD_PROCESS_ROLE": "celery",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "CELERY_RESULT_DB": "1",
+        "REDIS_PORT": "6379",
+        "REDIS_HOST": "redis",
+        "SKIP_AUTO_MIGRATE": "true",
+        "FRONTEND_URL": "http://localhost:18888",
+        "CELERY_BROKER_DB": "0",
+        "GUNICORN_WORKERS": "1",
+        "ADMIN_USER": "avy",
+        "DB_POOL_MAX": "12",
+        "GUNICORN_THREADS": "4",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": [
+        "CELERY_BROKER_URL",
+        "CELERY_REDIS_PASSWORD",
+        "CELERY_RESULT_BACKEND"
+      ]
+    },
+    "trading-worker": {
+      "container_name": "quantdinger-local-paper-trading-worker",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "python",
+        "-m",
+        "app.commands.trading_worker"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-data",
+          "target": "/app/data"
+        },
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-m",
+          "app.commands.worker_health",
+          "trading"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "start_period": "30s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "CACHE_ENABLED": "true",
+        "ALLOW_LOCAL_DESKTOP_BROKERS": "true",
+        "QD_PROCESS_ROLE": "trading",
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka:9092",
+        "DB_POOL_MIN": "4",
+        "FRONTEND_URL": "http://localhost:18888",
+        "GUNICORN_THREADS": "4",
+        "GUNICORN_WORKERS": "1",
+        "ADMIN_USER": "avy",
+        "KAFKA_CLIENT_ID": "quantdinger-trading",
+        "STRATEGY_COMMANDS_ENABLED": "false",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "SKIP_AUTO_MIGRATE": "true",
+        "DB_APPLICATION_NAME": "quantdinger-trading",
+        "REDIS_PORT": "6379",
+        "REDIS_CACHE_NAMESPACE": "quantdinger:cache:v1",
+        "DB_POOL_MAX": "32",
+        "REDIS_HOST": "redis",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": [
+        "REDIS_PASSWORD"
+      ]
+    },
+    "backend": {
+      "container_name": "quantdinger-local-paper-backend",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "gunicorn",
+        "-c",
+        "gunicorn_config.py",
+        "run:app"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [
+        {
+          "host_ip": "127.0.0.1",
+          "published": "15000",
+          "target": 5000,
+          "protocol": "tcp"
+        }
+      ],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-data",
+          "target": "/app/data"
+        },
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "curl",
+          "-f",
+          "http://localhost:5000/api/health"
+        ],
+        "interval": "30s",
+        "timeout": "10s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "PYTHON_API_HOST": "0.0.0.0",
+        "CELERY_REDIS_PORT": "6379",
+        "DB_POOL_MAX": "12",
+        "CELERY_RESULT_DB": "1",
+        "REDIS_PORT": "6379",
+        "QD_PROCESS_ROLE": "api",
+        "RESOURCE_FD_COOLDOWN_SEC": "180",
+        "DB_POOL_ACQUIRE_TIMEOUT": "10",
+        "PORTFOLIO_EXECUTOR_WORKERS": "3",
+        "REDIS_CACHE_NAMESPACE": "quantdinger:cache:v1",
+        "TZ": "Asia/Shanghai",
+        "GUNICORN_THREADS": "4",
+        "MARKET_EXECUTOR_WORKERS": "6",
+        "GUNICORN_WORKERS": "1",
+        "DB_TYPE": "postgresql",
+        "CELERY_BROKER_DB": "0",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "CACHE_ENABLED": "true",
+        "FRONTEND_URL": "http://localhost:18888",
+        "SKIP_AUTO_MIGRATE": "true",
+        "PORTFOLIO_MONITOR_DUE_BATCH_LIMIT": "5",
+        "DB_APPLICATION_NAME": "quantdinger-api",
+        "CELERY_REDIS_HOST": "redis-jobs",
+        "ALLOW_LOCAL_DESKTOP_BROKERS": "true",
+        "CELERY_TASKS_ENABLED": "true",
+        "STRATEGY_COMMANDS_ENABLED": "true",
+        "PROMETHEUS_MULTIPROC_DIR": "/tmp/quantdinger-prometheus",
+        "GIT_TAG": "",
+        "DB_POOL_MIN": "2",
+        "REDIS_HOST": "redis",
+        "DB_POOL_HEALTH_CHECK": "true",
+        "ADMIN_USER": "avy",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": [
+        "CELERY_BROKER_URL",
+        "CELERY_REDIS_PASSWORD",
+        "CELERY_RESULT_BACKEND",
+        "REDIS_PASSWORD"
+      ]
+    },
+    "scheduler-worker": {
+      "container_name": "quantdinger-local-paper-scheduler-worker",
+      "image": "ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e",
+      "command": [
+        "python",
+        "-m",
+        "app.commands.scheduler"
+      ],
+      "entrypoint": [
+        "/usr/local/bin/docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-backend-data",
+          "target": "/app/data"
+        },
+        {
+          "source": "quantdinger-local-paper-backend-logs",
+          "target": "/app/logs"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-m",
+          "app.commands.worker_health",
+          "scheduler"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "start_period": "30s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "pids_limit": 512,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "GUNICORN_WORKERS": "1",
+        "REDIS_CACHE_NAMESPACE": "quantdinger:cache:v1",
+        "GUNICORN_THREADS": "4",
+        "REDIS_HOST": "redis",
+        "FRONTEND_URL": "http://localhost:18888",
+        "QUANTDINGER_ENV_FILE": "/proc/quantdinger-local-paper/no-dotenv",
+        "DB_POOL_MAX": "12",
+        "SKIP_AUTO_MIGRATE": "true",
+        "CACHE_ENABLED": "true",
+        "ADMIN_USER": "avy",
+        "REDIS_PORT": "6379",
+        "QD_PROCESS_ROLE": "scheduler",
+        "DB_APPLICATION_NAME": "quantdinger-scheduler",
+        "DB_POOL_MIN": "2",
+        "PYTHON_API_HOST": "0.0.0.0",
+        "PYTHON_API_PORT": "5000"
+      },
+      "required_secret_keys": [
+        "ADMIN_PASSWORD",
+        "CREDENTIAL_ENCRYPTION_KEY",
+        "DATABASE_URL",
+        "POSTGRES_PASSWORD",
+        "SECRET_KEY"
+      ],
+      "optional_empty_environment": [
+        "REDIS_PASSWORD"
+      ]
+    },
+    "kafka": {
+      "container_name": "quantdinger-local-paper-kafka",
+      "image": "apache/kafka@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837",
+      "command": [
+        "/etc/kafka/docker/run"
+      ],
+      "entrypoint": [
+        "/__cacert_entrypoint.sh"
+      ],
+      "ports": [
+        {
+          "host_ip": "127.0.0.1",
+          "published": "12992",
+          "target": 29092,
+          "protocol": "tcp"
+        }
+      ],
+      "mounts": [
+        {
+          "source": "816cd71ce9089086f6142ed161c51ac9f67ff37e28da7d6c289c9a6cd10b1d51",
+          "target": "/etc/kafka/secrets"
+        },
+        {
+          "source": "f5a689de3366b29737a27b95d3f5e375d8118ac108b4cf404f66f8e26b9790a5",
+          "target": "/mnt/shared/config"
+        },
+        {
+          "source": "quantdinger-local-paper-kafka-data",
+          "target": "/var/lib/kafka/data"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"
+        ],
+        "interval": "10s",
+        "timeout": "10s",
+        "start_period": "20s",
+        "retries": 12
+      },
+      "restart": "unless-stopped",
+      "init": null,
+      "security_opt": null,
+      "pids_limit": null,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "KAFKA_LISTENERS": "CONTROLLER://:9093,PLAINTEXT://:9092,PLAINTEXT_HOST://:29092",
+        "KAFKA_PROCESS_ROLES": "broker,controller",
+        "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR": "1",
+        "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR": "1",
+        "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS": "0",
+        "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@kafka:9093",
+        "KAFKA_CONTROLLER_LISTENER_NAMES": "CONTROLLER",
+        "KAFKA_HEAP_OPTS": "-Xms128m -Xmx256m",
+        "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR": "1",
+        "KAFKA_ADVERTISED_LISTENERS": "PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:12992",
+        "KAFKA_NODE_ID": "1",
+        "CLUSTER_ID": "MkU3OEVBNTcwNTJENDM2Qk",
+        "KAFKA_INTER_BROKER_LISTENER_NAME": "PLAINTEXT",
+        "KAFKA_LOG_DIRS": "/var/lib/kafka/data",
+        "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      },
+      "required_secret_keys": [],
+      "optional_empty_environment": []
+    },
+    "frontend": {
+      "container_name": "quantdinger-local-paper-frontend",
+      "image": "ghcr.io/openbyteinc/quantdinger-frontend@sha256:19e951f481ed6a1caa9d012ff615adf10f0f55490e9e63c3cdb0520985cc0351",
+      "command": [
+        "nginx",
+        "-g",
+        "daemon off;"
+      ],
+      "entrypoint": [
+        "/docker-entrypoint.sh"
+      ],
+      "ports": [
+        {
+          "host_ip": "127.0.0.1",
+          "published": "18888",
+          "target": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "mounts": [],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "curl",
+          "-f",
+          "http://localhost/health"
+        ],
+        "interval": "30s",
+        "timeout": "10s",
+        "retries": 3
+      },
+      "restart": "unless-stopped",
+      "init": null,
+      "security_opt": null,
+      "pids_limit": null,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {},
+      "required_secret_keys": [],
+      "optional_empty_environment": []
+    },
+    "postgres": {
+      "container_name": "quantdinger-local-paper-postgres",
+      "image": "postgres@sha256:54451ecb8ab38c24c3ec123f2fd501303a3a1856a5c66e98cecf2460d5e1e9d7",
+      "command": [
+        "postgres",
+        "-c",
+        "max_connections=150",
+        "-c",
+        "shared_buffers=256MB"
+      ],
+      "entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "ports": [
+        {
+          "host_ip": "127.0.0.1",
+          "published": "15432",
+          "target": 5432,
+          "protocol": "tcp"
+        }
+      ],
+      "mounts": [
+        {
+          "source": "e4594c2a1d7461241d14761bc2c34518bffddc9c85bb5f1f806a3f72f15a54a6",
+          "target": "/var/lib/postgresql"
+        },
+        {
+          "source": "quantdinger-local-paper-postgres-data",
+          "target": "/var/lib/postgresql/18/docker"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U quantdinger -d quantdinger"
+        ],
+        "interval": "10s",
+        "timeout": "5s",
+        "retries": 5
+      },
+      "restart": "unless-stopped",
+      "init": null,
+      "security_opt": null,
+      "pids_limit": null,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "TZ": "Asia/Shanghai",
+        "POSTGRES_DB": "quantdinger",
+        "POSTGRES_USER": "quantdinger"
+      },
+      "required_secret_keys": [
+        "POSTGRES_PASSWORD"
+      ],
+      "optional_empty_environment": []
+    },
+    "redis": {
+      "container_name": "quantdinger-local-paper-redis",
+      "image": "redis@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0",
+      "command": [
+        "sh",
+        "-ec",
+        "if [ -n \"$REDIS_PASSWORD\" ]; then set -- --requirepass \"$REDIS_PASSWORD\"; fi\nexec redis-server --maxmemory \"128mb\" --maxmemory-policy allkeys-lru \"$@\"\n"
+      ],
+      "entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "ports": [
+        {
+          "host_ip": "127.0.0.1",
+          "published": "16379",
+          "target": 6379,
+          "protocol": "tcp"
+        }
+      ],
+      "mounts": [],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "if [ -n \"$REDIS_PASSWORD\" ]; then redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping; else redis-cli ping; fi"
+        ],
+        "interval": "10s",
+        "timeout": "5s",
+        "retries": 5
+      },
+      "restart": "unless-stopped",
+      "init": null,
+      "security_opt": null,
+      "pids_limit": null,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "REDIS_VERSION": "8.10.2"
+      },
+      "required_secret_keys": [],
+      "optional_empty_environment": [
+        "REDIS_PASSWORD"
+      ]
+    },
+    "redis-jobs": {
+      "container_name": "quantdinger-local-paper-redis-jobs",
+      "image": "redis@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0",
+      "command": [
+        "sh",
+        "-ec",
+        "if [ -n \"$REDIS_PASSWORD\" ]; then set -- --requirepass \"$REDIS_PASSWORD\"; fi\nexec redis-server --appendonly yes --appendfsync everysec --save 60 1000 --maxmemory \"512mb\" --maxmemory-policy noeviction \"$@\"\n"
+      ],
+      "entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "ports": [],
+      "mounts": [
+        {
+          "source": "quantdinger-local-paper-celery-redis-data",
+          "target": "/data"
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "if [ -n \"$REDIS_PASSWORD\" ]; then redis-cli --no-auth-warning -a \"$REDIS_PASSWORD\" ping; else redis-cli ping; fi"
+        ],
+        "interval": "10s",
+        "timeout": "5s",
+        "retries": 5
+      },
+      "restart": "unless-stopped",
+      "init": null,
+      "security_opt": null,
+      "pids_limit": null,
+      "memory": 0,
+      "nano_cpus": 0,
+      "network": "quantdinger-network",
+      "nonsecret_environment": {
+        "REDIS_VERSION": "8.10.2"
+      },
+      "required_secret_keys": [],
+      "optional_empty_environment": [
+        "REDIS_PASSWORD"
+      ]
+    }
+  }
+}

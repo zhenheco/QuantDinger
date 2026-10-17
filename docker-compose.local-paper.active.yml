@@ -1,0 +1,3 @@
+services:
+  frontend:
+    image: "${LOCAL_PAPER_FRONTEND_IMAGE:?LOCAL_PAPER_FRONTEND_IMAGE is required}"

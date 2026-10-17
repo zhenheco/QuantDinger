@@ -1,0 +1,512 @@
+name: quantdinger-local-paper
+
+x-backend-environment: &backend-environment
+  ADMIN_USER: "avy"
+  ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required from local-paper.env.op.example}"
+  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required from local-paper.env.op.example}"
+  SECRET_KEY: "${SECRET_KEY:?SECRET_KEY is required from local-paper.env.op.example}"
+  CREDENTIAL_ENCRYPTION_KEY: "${CREDENTIAL_ENCRYPTION_KEY:?CREDENTIAL_ENCRYPTION_KEY is required from local-paper.env.op.example}"
+  DATABASE_URL: "${DATABASE_URL:?DATABASE_URL must be derived at runtime from POSTGRES_PASSWORD}"
+  FRONTEND_URL: http://localhost:18888
+  GUNICORN_THREADS: "4"
+  GUNICORN_WORKERS: "1"
+  PYTHON_API_HOST: 0.0.0.0
+  PYTHON_API_PORT: "5000"
+  QUANTDINGER_ENV_FILE: /proc/quantdinger-local-paper/no-dotenv
+  SKIP_AUTO_MIGRATE: "true"
+
+x-local-paper-networks: &local-paper-networks
+  - quantdinger-network
+
+services:
+  backend:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-backend
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["gunicorn", "-c", "gunicorn_config.py", "run:app"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-jobs:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:15000:5000"
+    volumes:
+      - quantdinger-local-paper-backend-data:/app/data
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: api
+      DB_TYPE: postgresql
+      DB_APPLICATION_NAME: quantdinger-api
+      DB_POOL_MIN: "2"
+      DB_POOL_MAX: "12"
+      DB_POOL_ACQUIRE_TIMEOUT: "10"
+      DB_POOL_HEALTH_CHECK: "true"
+      GIT_TAG: ""
+      MARKET_EXECUTOR_WORKERS: "6"
+      PORTFOLIO_EXECUTOR_WORKERS: "3"
+      PORTFOLIO_MONITOR_DUE_BATCH_LIMIT: "5"
+      PROMETHEUS_MULTIPROC_DIR: /tmp/quantdinger-prometheus
+      REDIS_CACHE_NAMESPACE: quantdinger:cache:v1
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ""
+      REDIS_PORT: "6379"
+      RESOURCE_FD_COOLDOWN_SEC: "180"
+      STRATEGY_COMMANDS_ENABLED: "true"
+      CELERY_TASKS_ENABLED: "true"
+      CELERY_REDIS_HOST: redis-jobs
+      CELERY_REDIS_PASSWORD: ""
+      CELERY_REDIS_PORT: "6379"
+      CELERY_BROKER_DB: "0"
+      CELERY_BROKER_URL: ""
+      CELERY_RESULT_BACKEND: ""
+      CELERY_RESULT_DB: "1"
+      TZ: Asia/Shanghai
+      CACHE_ENABLED: "true"
+      ALLOW_LOCAL_DESKTOP_BROKERS: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  trading-worker:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-trading-worker
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "app.commands.trading_worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-data:/app/data
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: trading
+      DB_APPLICATION_NAME: quantdinger-trading
+      DB_POOL_MIN: "4"
+      DB_POOL_MAX: "32"
+      ALLOW_LOCAL_DESKTOP_BROKERS: "true"
+      CACHE_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_CLIENT_ID: quantdinger-trading
+      REDIS_CACHE_NAMESPACE: quantdinger:cache:v1
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ""
+      REDIS_PORT: "6379"
+      STRATEGY_COMMANDS_ENABLED: "false"
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commands.worker_health", "trading"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  strategy-dispatcher-worker:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-strategy-dispatcher-worker
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "app.commands.strategy_dispatcher_worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: strategy-dispatcher
+      DB_TYPE: postgresql
+      DB_APPLICATION_NAME: quantdinger-strategy-dispatcher
+      DB_POOL_MIN: "1"
+      DB_POOL_MAX: "4"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_CLIENT_ID: quantdinger-strategy-dispatcher
+      KAFKA_STRATEGY_DISPATCH_GROUP_ID: quantdinger-strategy-dispatch-v1
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commands.worker_health", "strategy-dispatcher"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  strategy-evaluator-worker:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-strategy-evaluator-worker
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "app.commands.strategy_evaluator_worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: strategy-evaluator
+      DB_TYPE: postgresql
+      DB_APPLICATION_NAME: quantdinger-strategy-evaluator
+      DB_POOL_MIN: "1"
+      DB_POOL_MAX: "4"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_CLIENT_ID: quantdinger-strategy-evaluator
+      KAFKA_STRATEGY_EVALUATOR_GROUP_ID: quantdinger-strategy-evaluator-active-v1
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commands.worker_health", "strategy-evaluator"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  kafka-audit-worker:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-kafka-audit-worker
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "app.commands.kafka_audit_worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: kafka-audit
+      DB_TYPE: postgresql
+      DB_APPLICATION_NAME: quantdinger-kafka-audit
+      DB_POOL_MIN: "1"
+      DB_POOL_MAX: "3"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_AUDIT_GROUP_ID: quantdinger-runtime-audit-v1
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commands.worker_health", "kafka-audit"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  scheduler-worker:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-scheduler-worker
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "app.commands.scheduler"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-data:/app/data
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: scheduler
+      DB_APPLICATION_NAME: quantdinger-scheduler
+      DB_POOL_MIN: "2"
+      DB_POOL_MAX: "12"
+      CACHE_ENABLED: "true"
+      REDIS_CACHE_NAMESPACE: quantdinger:cache:v1
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ""
+      REDIS_PORT: "6379"
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commands.worker_health", "scheduler"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  celery-worker:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-celery-worker
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "worker", "--loglevel=INFO", "-Q", "jobs,ai,maintenance", "--concurrency=1"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-jobs:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-logs:/app/logs
+      - quantdinger-local-paper-backend-data:/app/data
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: celery
+      DB_APPLICATION_NAME: quantdinger-celery-worker
+      DB_POOL_MIN: "2"
+      DB_POOL_MAX: "12"
+      CELERY_BROKER_DB: "0"
+      CELERY_BROKER_URL: ""
+      CELERY_REDIS_HOST: redis-jobs
+      CELERY_REDIS_PASSWORD: ""
+      CELERY_REDIS_PORT: "6379"
+      CELERY_RESULT_BACKEND: ""
+      CELERY_RESULT_DB: "1"
+      CELERY_TASKS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commands.worker_health", "celery"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  celery-beat:
+    image: ghcr.io/openbyteinc/quantdinger-backend@sha256:0e1520f8af5b7ffe865b031e0024f9f459341049b6039c46866dde1c93c2418e
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-celery-beat
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["celery", "-A", "app.celery_app:celery_app", "beat", "--loglevel=INFO", "--schedule=/app/data/celerybeat-schedule"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-jobs:
+        condition: service_healthy
+    volumes:
+      - quantdinger-local-paper-backend-data:/app/data
+      - quantdinger-local-paper-backend-logs:/app/logs
+    environment:
+      <<: *backend-environment
+      QD_PROCESS_ROLE: celery
+      DB_APPLICATION_NAME: quantdinger-celery-beat
+      DB_POOL_MIN: "2"
+      DB_POOL_MAX: "12"
+      CELERY_BROKER_DB: "0"
+      CELERY_BROKER_URL: ""
+      CELERY_REDIS_HOST: redis-jobs
+      CELERY_REDIS_PASSWORD: ""
+      CELERY_REDIS_PORT: "6379"
+      CELERY_RESULT_BACKEND: ""
+      CELERY_RESULT_DB: "1"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+
+  kafka:
+    image: apache/kafka@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-kafka
+    entrypoint: ["/__cacert_entrypoint.sh"]
+    command: ["/etc/kafka/docker/run"]
+    ports:
+      - "127.0.0.1:12992:29092"
+    volumes:
+      - 816cd71ce9089086f6142ed161c51ac9f67ff37e28da7d6c289c9a6cd10b1d51:/etc/kafka/secrets
+      - f5a689de3366b29737a27b95d3f5e375d8118ac108b4cf404f66f8e26b9790a5:/mnt/shared/config
+      - quantdinger-local-paper-kafka-data:/var/lib/kafka/data
+    environment:
+      KAFKA_LISTENERS: CONTROLLER://:9093,PLAINTEXT://:9092,PLAINTEXT_HOST://:29092
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:12992
+      KAFKA_NODE_ID: "1"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+      retries: 12
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/openbyteinc/quantdinger-frontend@sha256:19e951f481ed6a1caa9d012ff615adf10f0f55490e9e63c3cdb0520985cc0351
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-frontend
+    entrypoint: ["/docker-entrypoint.sh"]
+    command: ["nginx", "-g", "daemon off;"]
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:18888:80"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: postgres@sha256:54451ecb8ab38c24c3ec123f2fd501303a3a1856a5c66e98cecf2460d5e1e9d7
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-postgres
+    entrypoint: ["docker-entrypoint.sh"]
+    command: ["postgres", "-c", "max_connections=150", "-c", "shared_buffers=256MB"]
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - e4594c2a1d7461241d14761bc2c34518bffddc9c85bb5f1f806a3f72f15a54a6:/var/lib/postgresql
+      - quantdinger-local-paper-postgres-data:/var/lib/postgresql/18/docker
+    environment:
+      TZ: Asia/Shanghai
+      POSTGRES_DB: quantdinger
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required from local-paper.env.op.example}"
+      POSTGRES_USER: quantdinger
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quantdinger -d quantdinger"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-redis
+    entrypoint: ["docker-entrypoint.sh"]
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then set -- --requirepass "$$REDIS_PASSWORD"; fi
+        exec redis-server --maxmemory "128mb" --maxmemory-policy allkeys-lru "$$@"
+    ports:
+      - "127.0.0.1:16379:6379"
+    environment:
+      REDIS_PASSWORD: ""
+      REDIS_VERSION: 8.10.2
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping; else redis-cli ping; fi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis-jobs:
+    image: redis@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
+    pull_policy: never
+    networks: *local-paper-networks
+    container_name: quantdinger-local-paper-redis-jobs
+    entrypoint: ["docker-entrypoint.sh"]
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then set -- --requirepass "$$REDIS_PASSWORD"; fi
+        exec redis-server --appendonly yes --appendfsync everysec --save 60 1000 --maxmemory "512mb" --maxmemory-policy noeviction "$$@"
+    volumes:
+      - quantdinger-local-paper-celery-redis-data:/data
+    environment:
+      REDIS_PASSWORD: ""
+      REDIS_VERSION: 8.10.2
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping; else redis-cli ping; fi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  quantdinger-local-paper-backend-data:
+    external: true
+    name: quantdinger-local-paper-backend-data
+  quantdinger-local-paper-backend-logs:
+    external: true
+    name: quantdinger-local-paper-backend-logs
+  quantdinger-local-paper-kafka-data:
+    external: true
+    name: quantdinger-local-paper-kafka-data
+  quantdinger-local-paper-postgres-data:
+    external: true
+    name: quantdinger-local-paper-postgres-data
+  quantdinger-local-paper-celery-redis-data:
+    external: true
+    name: quantdinger-local-paper-celery-redis-data
+  816cd71ce9089086f6142ed161c51ac9f67ff37e28da7d6c289c9a6cd10b1d51:
+    external: true
+    name: 816cd71ce9089086f6142ed161c51ac9f67ff37e28da7d6c289c9a6cd10b1d51
+  f5a689de3366b29737a27b95d3f5e375d8118ac108b4cf404f66f8e26b9790a5:
+    external: true
+    name: f5a689de3366b29737a27b95d3f5e375d8118ac108b4cf404f66f8e26b9790a5
+  e4594c2a1d7461241d14761bc2c34518bffddc9c85bb5f1f806a3f72f15a54a6:
+    external: true
+    name: e4594c2a1d7461241d14761bc2c34518bffddc9c85bb5f1f806a3f72f15a54a6
+
+networks:
+  quantdinger-network:
+    external: true
+    name: quantdinger-local-paper_quantdinger-network

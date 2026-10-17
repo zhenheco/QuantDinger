@@ -86,11 +86,13 @@ ownership or shared state.
 - [AI Research guide](product/AI_RESEARCH.md)
 - [From strategy idea to operation](product/STRATEGY_WORKFLOW.md)
 - [Backtest Center guide](product/BACKTEST_CENTER.md)
+- [本地策略與歷史回測指南（繁體中文）](product/LOCAL_PAPER_STRATEGY_GUIDE_CN.md)
 - [Live-trading safety guide](trading/LIVE_TRADING_SAFETY.md)
 - [Security, versions, and vulnerability reporting](security/README.md)
 
 ### Deployment and operations
 
+- [本地 paper runtime 復原操作指南（繁體中文）](deployment/LOCAL_PAPER_RECOVERY_CN.md)
 - [Cloud deployment](deployment/CLOUD_DEPLOYMENT_EN.md)
 - [Distributed runtime deployment and scaling](deployment/DISTRIBUTED_RUNTIME_SCALING.md)
 - [分布式运行时部署与扩容](deployment/DISTRIBUTED_RUNTIME_SCALING_CN.md)

@@ -632,6 +632,8 @@ Web 与移动端仓库分别发布自己的 GHCR 镜像。只有从源码构建�
 | 指标开发 | [指标指南](docs/trading/INDICATOR_DEV_GUIDE.md) |
 | MCP 与 Agent | [Agent 文档](docs/agent/README.md) |
 | 云部署 | [云部署](docs/deployment/CLOUD_DEPLOYMENT_EN.md) |
+| 本地 paper runtime 復原操作（繁體中文） | [操作指南](docs/deployment/LOCAL_PAPER_RECOVERY_CN.md) |
+| 本地策略與歷史回測（繁體中文） | [使用指南](docs/product/LOCAL_PAPER_STRATEGY_GUIDE_CN.md) |
 | 安装问题 | [故障排查](docs/deployment/INSTALL_TROUBLESHOOTING.md) |
 
 ## 参与贡献
