@@ -5,6 +5,7 @@ import math
 import threading
 
 import pandas as pd
+import pytest
 
 from app.utils.safe_exec import (
     build_safe_builtins,
@@ -384,6 +385,34 @@ def test_from_import_cannot_alias_dangerous_io_function():
     )
     assert ok is False
     assert err
+
+
+@pytest.mark.parametrize(
+    ("import_code", "reader"),
+    [
+        ("", "np.fromregex"),
+        ("import numpy as np_alias\n", "np_alias.fromregex"),
+        ("from numpy import fromregex as regex_reader\n", "regex_reader"),
+    ],
+    ids=("preimported-numpy", "numpy-alias", "from-import-alias"),
+)
+def test_numpy_fromregex_file_read_is_rejected(import_code, reader, tmp_path):
+    marker = "742913"
+    marker_file = tmp_path / "synthetic-fromregex-marker.txt"
+    marker_file.write_text(marker + "\n", encoding="utf-8")
+    code = (
+        f"{import_code}"
+        f"output = {reader}({str(marker_file)!r}, r'(\\d+)', "
+        "[('value', 'i4')])"
+    )
+    env = {"output": None}
+
+    result = safe_exec_with_validation(code, env, env, timeout=5)
+
+    assert result["success"] is False, (result, env["output"])
+    assert result["error"].startswith("Unsafe code rejected:")
+    assert result["result"] is None
+    assert env["output"] is None
 
 
 def test_private_transitive_module_import_rejected():

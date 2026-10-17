@@ -115,7 +115,7 @@ _DANGEROUS_METHOD_NAMES: Set[str] = {
     'tofile',
     # numpy IO: arbitrary read / write / pickle deser.
     'save', 'savez', 'savez_compressed', 'savetxt',
-    'load', 'loadtxt', 'genfromtxt', 'fromfile', 'memmap', 'DataSource',
+    'load', 'loadtxt', 'genfromtxt', 'fromfile', 'fromregex', 'memmap', 'DataSource',
     # String-expression evaluators that execute attacker-controlled code.
     'eval', 'query',
     # Frame / introspection accessors should never be invoked.
