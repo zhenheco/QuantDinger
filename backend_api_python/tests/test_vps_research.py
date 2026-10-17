@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
@@ -283,9 +284,10 @@ def test_research_compose_is_a_bounded_five_service_local_deployment(tmp_path: P
         "DATABASE_URL": "postgresql://quantdinger:compose%40%2Fdb%25pass@postgres:5432/quantdinger",
     }
     compose_file = REPOSITORY_ROOT / "docker-compose.vps-research.yml"
+    compose_command = ["docker-compose"] if shutil.which("docker-compose") else ["docker", "compose"]
     result = subprocess.run(
         [
-            "docker-compose",
+            *compose_command,
             "--env-file",
             "/dev/null",
             "-f",
