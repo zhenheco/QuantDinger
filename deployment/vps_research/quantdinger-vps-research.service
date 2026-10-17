@@ -1,0 +1,21 @@
+[Unit]
+Description=QuantDinger VPS research services
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/quantdinger-vps-research
+Environment=QD_RESEARCH_IMAGE_MANIFEST=/etc/quantdinger-vps-research/active-images.json
+Environment=QD_RESEARCH_PUBLIC_ORIGIN=
+LoadCredentialEncrypted=ADMIN_PASSWORD:/etc/credstore.encrypted/qd-vps-research/admin-password
+LoadCredentialEncrypted=POSTGRES_PASSWORD:/etc/credstore.encrypted/qd-vps-research/postgres-password
+LoadCredentialEncrypted=SECRET_KEY:/etc/credstore.encrypted/qd-vps-research/session-secret-key
+LoadCredentialEncrypted=CREDENTIAL_ENCRYPTION_KEY:/etc/credstore.encrypted/qd-vps-research/credential-encryption-key
+ExecStartPre=/usr/bin/python3 /opt/quantdinger-vps-research/scripts/vps_research_compose.py database-up
+ExecStart=/usr/bin/python3 /opt/quantdinger-vps-research/scripts/vps_research_compose.py app-up
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

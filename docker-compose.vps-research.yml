@@ -1,0 +1,178 @@
+name: quantdinger-vps-research
+
+services:
+  postgres:
+    image: ${QD_RESEARCH_POSTGRES_IMAGE:?run the VPS research launcher}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: quantdinger
+      POSTGRES_USER: quantdinger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required credential input}
+      PGDATA: /var/lib/postgresql/18/docker
+      TZ: Asia/Taipei
+    volumes:
+      - postgres_data:/var/lib/postgresql/18/docker
+    networks:
+      - research
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-d", "quantdinger"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    cpus: 0.5
+    mem_limit: 1073741824
+    memswap_limit: 1073741824
+    pids_limit: 128
+
+  redis:
+    image: ${QD_RESEARCH_REDIS_IMAGE:?run the VPS research launcher}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    networks:
+      - research
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    cpus: 0.1
+    mem_limit: 134217728
+    memswap_limit: 134217728
+    pids_limit: 32
+
+  redis-jobs:
+    image: ${QD_RESEARCH_REDIS_IMAGE:?run the VPS research launcher}
+    pull_policy: never
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - "60"
+      - "1000"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_jobs_data:/data
+    networks:
+      - research
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    cpus: 0.1
+    mem_limit: 268435456
+    memswap_limit: 268435456
+    pids_limit: 32
+
+  api:
+    image: ${QD_RESEARCH_BACKEND_IMAGE:?run the VPS research launcher}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-jobs:
+        condition: service_healthy
+    environment:
+      QD_PROCESS_ROLE: api
+      PYTHON_API_HOST: 0.0.0.0
+      PYTHON_API_PORT: "5000"
+      GUNICORN_WORKERS: "1"
+      GUNICORN_THREADS: "2"
+      DB_TYPE: postgresql
+      DB_APPLICATION_NAME: quantdinger-vps-research-api
+      DB_POOL_MIN: "1"
+      DB_POOL_MAX: "5"
+      DATABASE_URL: ${DATABASE_URL:?derived at launcher runtime}
+      POSTGRES_USER: quantdinger
+      POSTGRES_DB: quantdinger
+      ADMIN_USER: avy
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?required credential input}
+      SECRET_KEY: ${SECRET_KEY:?required credential input}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?required credential input}
+      SMTP_HOST: ""
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM: ""
+      SINGLE_USER_MODE: "false"
+      FRONTEND_URL: ${QD_RESEARCH_PUBLIC_ORIGIN:?required research origin}
+      QUANTDINGER_ENV_FILE: /run/qd-vps-research-no-env/nonexistent.env
+      HOME: /home/quantdinger
+      TQDM_DISABLE: "1"
+      SKIP_STARTUP_HOOKS: "true"
+      SKIP_AUTO_MIGRATE: "true"
+      CACHE_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
+      REDIS_CACHE_NAMESPACE: quantdinger:vps-research:cache:v1
+      CELERY_TASKS_ENABLED: "false"
+      CELERY_REDIS_HOST: redis-jobs
+      CELERY_REDIS_PORT: "6379"
+      CELERY_REDIS_PASSWORD: ""
+      CELERY_BROKER_URL: ""
+      CELERY_RESULT_BACKEND: ""
+      BACKTEST_SNAPSHOT_DIR: /app/data/backtest_snapshots
+      TZ: Asia/Taipei
+    volumes:
+      - backend_data:/app/data
+    networks:
+      - research
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:5000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 45s
+    cpus: 1.0
+    mem_limit: 1342177280
+    memswap_limit: 1342177280
+    pids_limit: 128
+
+  frontend:
+    image: ${QD_RESEARCH_FRONTEND_IMAGE:?run the VPS research launcher}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18888:80"
+    environment:
+      BACKEND_URL: http://api:5000
+    networks:
+      - research
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    cpus: 0.25
+    mem_limit: 268435456
+    memswap_limit: 268435456
+    pids_limit: 32
+
+volumes:
+  postgres_data:
+    name: quantdinger-vps-research-postgres
+  redis_jobs_data:
+    name: quantdinger-vps-research-redis-jobs
+  backend_data:
+    name: quantdinger-vps-research-backend-data
+
+networks:
+  research:
+    name: quantdinger-vps-research

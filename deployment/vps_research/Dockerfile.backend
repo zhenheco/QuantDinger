@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+FROM ghcr.io/openbyteinc/quantdinger-backend@sha256:3730a3e9fcd17a21a77bc637b9edf561756cac6a73e38f76e42f789bdebd3226
+
+USER root
+WORKDIR /app
+
+ENV SMTP_HOST= SMTP_USER= SMTP_PASSWORD= SMTP_FROM= QUANTDINGER_ENV_FILE=/run/qd-vps-research-no-env/nonexistent.env
+
+COPY backend_api_python/requirements.lock /tmp/requirements.lock
+RUN python -m pip install --no-cache-dir -r /tmp/requirements.lock \
+    && rm /tmp/requirements.lock \
+    && rm -f /app/.env /run/qd-vps-research-no-env/nonexistent.env \
+    && test ! -e /app/.env \
+    && test ! -e /run/qd-vps-research-no-env/nonexistent.env
+
+RUN rm -rf /app/app /app/migrations /app/deployment/vps_research /app/gunicorn_config.py
+
+COPY --chown=10001:10001 backend_api_python/app/ /app/app/
+COPY --chown=10001:10001 backend_api_python/migrations/ /app/migrations/
+COPY --chown=10001:10001 backend_api_python/gunicorn_config.py /app/gunicorn_config.py
+COPY --chown=10001:10001 deployment/vps_research/guard.py /app/deployment/vps_research/guard.py
+COPY --chown=10001:10001 deployment/vps_research/wsgi.py /app/deployment/vps_research/wsgi.py
+
+USER 10001:10001
+
+# The inherited entrypoint reads and may write /app/.env; research credentials arrive only at process runtime.
+ENTRYPOINT []
+CMD ["gunicorn", "-c", "gunicorn_config.py", "deployment.vps_research.wsgi:app"]

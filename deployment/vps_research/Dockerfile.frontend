@@ -1,0 +1,3 @@
+FROM ghcr.io/openbyteinc/quantdinger-frontend@sha256:54ae340bed13cdabc9b8d5f915a123d20e0c0067294714484d6ab80364eedad5
+
+COPY frontend-dist/ /usr/share/nginx/html/

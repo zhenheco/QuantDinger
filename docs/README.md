@@ -92,6 +92,7 @@ ownership or shared state.
 
 ### Deployment and operations
 
+- [自有 VPS 研究與回測部署手冊（繁體中文）](deployment/VPS_RESEARCH_CN.md)
 - [本地 paper runtime 復原操作指南（繁體中文）](deployment/LOCAL_PAPER_RECOVERY_CN.md)
 - [Cloud deployment](deployment/CLOUD_DEPLOYMENT_EN.md)
 - [Distributed runtime deployment and scaling](deployment/DISTRIBUTED_RUNTIME_SCALING.md)
